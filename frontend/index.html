@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MilestoneCourt — freelance escrow settled by the Internet Court</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, -apple-system, sans-serif; max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; line-height: 1.55; }
+  h1 { font-size: 1.7rem; margin-bottom: 0; }
+  h2 { margin-top: 2rem; border-top: 1px solid #8884; padding-top: 1rem; }
+  .sub { opacity: .75; margin-top: .25rem; }
+  .banner { border: 2px solid #b90; background: #ff04; padding: 12px; border-radius: 8px; margin: 16px 0; }
+  .banner.live { border-color: #090; background: #0f04; }
+  .card { border: 1px solid #8886; border-radius: 8px; padding: 14px; margin: 12px 0; }
+  .verdict { font-weight: 700; }
+  .release { color: #080; } .refund { color: #b00; }
+  label { display: block; margin: 10px 0 2px; font-weight: 600; }
+  input, textarea, button { width: 100%; box-sizing: border-box; padding: 9px; font: inherit; border-radius: 6px; border: 1px solid #8888; }
+  textarea { min-height: 64px; }
+  button { cursor: pointer; margin-top: 12px; background: #246; color: #fff; border: none; }
+  button.secondary { background: #555; }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  pre { background: #8882; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: .85rem; }
+  code { font-size: .9em; }
+  .small { font-size: .85rem; opacity: .75; }
+  #log { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>MilestoneCourt</h1>
+<p class="sub">Freelance milestone escrow, settled by the GenLayer Internet Court.
+A client locks payment. A freelancer delivers work at a public URL. Validators
+judge the live page against the written acceptance criteria — and the verdict
+<em>is</em> the payout: <span class="verdict release">RELEASE</span> pays the
+freelancer 100%, <span class="verdict refund">REFUND</span> returns the client
+100%. There is no split, no percentage, no number to disagree about.</p>
+
+<div id="deploy-banner" class="banner">
+  <strong>Demo mode.</strong> The contract is not deployed yet — the panels
+  below run a labelled simulation. To go live, deploy
+  <code>contracts/MilestoneCourt.py</code> on
+  <a href="https://studio.genlayer.com">GenLayer Studio</a> and paste the
+  address into <code>frontend/config.js</code> (see README, “Deploy”).
+</div>
+
+<h2>How it works</h2>
+<ol>
+  <li><strong>Client opens an escrow</strong> — freelancer address, deliverable
+    URL, acceptance criteria in plain words, deadline, and the stake.</li>
+  <li><strong>Freelancer delivers</strong> — puts the work live at the URL and
+    calls <code>mark_delivered</code>.</li>
+  <li><strong>Anyone calls <code>adjudicate</code></strong> — validators render
+    the live page and judge it against the criteria.</li>
+  <li><strong>Verdict settles everything</strong> — RELEASE pays the freelancer
+    the whole escrow; REFUND returns the whole escrow to the client.</li>
+  <li><strong>Each side calls <code>withdraw</code></strong> to pull their
+    credited balance.</li>
+  <li><strong>If the freelancer never delivers</strong>, the client calls
+    <code>request_refund</code> — the freelancer can still deliver and contest
+    it; otherwise adjudication settles on the live page.</li>
+</ol>
+
+<h2>Try the demo (simulated)</h2>
+<p class="small">Same two cases already proven to reach consensus on Studio in
+the earlier PageLatch demos — same live page, opposite claims, opposite
+verdicts. Simulation only: no chain, no funds.</p>
+
+<div class="card">
+  <strong>Case 1 — RELEASE</strong><br>
+  URL: <code>https://example.com/</code><br>
+  Criteria: “This domain is a documentation placeholder with an IANA reference”<br>
+  Expected verdict: <span class="verdict release">RELEASE — freelancer gets 100%</span><br>
+  <button class="secondary" onclick="simulate('release')">Simulate adjudication</button>
+</div>
+
+<div class="card">
+  <strong>Case 2 — REFUND</strong><br>
+  URL: <code>https://example.com/</code><br>
+  Criteria: “This is the official White House website”<br>
+  Expected verdict: <span class="verdict refund">REFUND — client gets 100%</span><br>
+  <button class="secondary" onclick="simulate('refund')">Simulate adjudication</button>
+</div>
+<pre id="sim-out">Press a button to see the simulated judge output.</pre>
+
+<h2>Use the live contract</h2>
+<p class="small">Needs MetaMask on the GenLayer Studio testnet and a deployed
+contract address in <code>config.js</code>. Every call below is a real
+on-chain transaction once deployed.</p>
+
+<div class="row">
+  <div>
+    <label for="f-freelancer">Freelancer address</label>
+    <input id="f-freelancer" placeholder="0x…">
+  </div>
+  <div>
+    <label for="f-amount">Stake (GEN)</label>
+    <input id="f-amount" placeholder="1" value="1">
+  </div>
+</div>
+<label for="f-url">Deliverable URL</label>
+<input id="f-url" placeholder="https://example.com/" value="https://example.com/">
+<label for="f-criteria">Acceptance criteria</label>
+<textarea id="f-criteria">This domain is a documentation placeholder with an IANA reference</textarea>
+<label for="f-deadline">Deadline (unix timestamp)</label>
+<input id="f-deadline" value="1800000000">
+<label for="f-id">Escrow ID</label>
+<input id="f-id" placeholder="1" value="1">
+
+<div class="row">
+  <button onclick="openEscrow()">1 · Open escrow (payable)</button>
+  <button onclick="markDelivered()">2 · Mark delivered</button>
+</div>
+<div class="row">
+  <button onclick="adjudicate()">3 · Adjudicate</button>
+  <button onclick="withdraw()">4 · Withdraw</button>
+</div>
+<div class="row">
+  <button class="secondary" onclick="requestRefund()">Request refund</button>
+  <button class="secondary" onclick="viewEscrow()">View escrow</button>
+</div>
+<pre id="log">Connect MetaMask first — the buttons will prompt you.</pre>
+
+<h2>Links</h2>
+<ul>
+  <li>Contract: <code>contracts/MilestoneCourt.py</code></li>
+  <li>Tests: <code>tests/</code> — 21 offline checks green, 4 on-chain checks need a simulator</li>
+  <li>GenLayer Studio: <a href="https://studio.genlayer.com">studio.genlayer.com</a></li>
+  <li>Mission 101: <a href="https://portal.genlayer.foundation/mission/101">portal.genlayer.foundation/mission/101</a></li>
+</ul>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
