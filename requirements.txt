@@ -1,0 +1,4 @@
+genlayer-py==0.1.0
+genlayer-test==0.1.1
+pytest==9.2.0
+pytest-cov
